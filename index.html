@@ -1102,14 +1102,9 @@ function doLogin(){
   supa.auth.signInWithPassword({email:email,password:pass}).then(function(res){
     if(loginBtn) loginBtn.textContent=lang==='es'?'Entrar':'Sign In';
     if(res.error){
-      var users=getUsers();
-      if(users.length===0){
-        var def={id:'u-1779162833738',name:'Jonathan Alfaro',company:'Golden Hill Construction',email:'info@goldenhillconstruction.ca',pass:'golden2026',role:'owner',created:today()};
-        users.push(def);saveUsers(users);
-      }
-      var user=users.find(function(u){return u.email===email&&u.pass===pass;});
-      if(!user){errEl.textContent=lang==='es'?'Email o contraseña incorrectos':'Incorrect email or password';errEl.style.display='block';return;}
-      loginUserLocal(user);
+      errEl.textContent=(res.error.message==='Invalid login credentials')?(lang==='es'?'Email o contraseña incorrectos':'Incorrect email or password'):res.error.message;
+      errEl.style.display='block';
+      return;
     } else {
       supaUser=res.data.user;
       loginUserSupabase(res.data.user);
@@ -1155,9 +1150,17 @@ function loginUserSupabase(authUser,profileOverride){
   });
 }
 
-function loadDataFromSupabase(uid){
+var cloudLoaded=false;
+function loadDataFromSupabase(uid,attempt){
+  attempt=attempt||1;
+  cloudLoaded=false;
   supa.from('gtp_data').select('*').eq('user_id',uid).then(function(res){
-    if(res.data&&res.data.length>0){
+    if(res.error||!res.data){
+      if(attempt<3){setTimeout(function(){loadDataFromSupabase(uid,attempt+1);},1500*attempt);return;}
+      toast(lang==='es'?'No se pudieron cargar los datos. Recarga la página; no se guardó nada.':'Could not load data. Reload the page; nothing was saved.','err');
+      return;
+    }
+    if(res.data.length>0){
       DB={jobs:[],quotes:[],clients:[],reminders:[],events:[],settings:null};
       res.data.forEach(function(row){DB[row.data_type]=row.data;});
       ['jobs','quotes','clients','reminders','events'].forEach(function(k){if(!DB[k])DB[k]=[];});
@@ -1165,6 +1168,7 @@ function loadDataFromSupabase(uid){
     } else {
       DB={jobs:[],quotes:[],clients:[],reminders:[],events:[],settings:Object.assign({},DEFAULT_SETTINGS)};
     }
+    cloudLoaded=true;
     recomputeIds();renderAll();loadSettingsForm();
     if(DB.settings&&DB.settings.logo)applyLogo(DB.settings.logo);
     updateTopbarLogo();
@@ -1287,7 +1291,7 @@ function saveAll() {
     if(currentUser) localStorage.setItem('gtp_db_'+currentUser.id, JSON.stringify(DB));
   } catch(e){}
   // Sync to Supabase if logged in via Supabase auth
-  if(supaUser){
+  if(supaUser&&cloudLoaded){
     var uid=supaUser.id;
     ['jobs','quotes','clients','reminders','events','settings'].forEach(function(type){
       var val=DB[type]||[];
@@ -2771,14 +2775,8 @@ supa.auth.getSession().then(function(res){
     supaUser=res.data.session.user;
     loginUserSupabase(res.data.session.user);
   } else {
-    var session=getSession();
-    if(session){
-      loginUserLocal(session);
-    } else {
-      var existingUsers=getUsers();
-      if(existingUsers.length===0) showRegister();
-      else showLogin();
-    }
+    localStorage.removeItem('gtp_session');
+    showLogin();
   }
 });
 </script>
