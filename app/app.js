@@ -19,7 +19,7 @@ const T = {
     scope: 'Work includes', specs: 'Materials / provisions', approach: 'Type', exclusions: 'Not included', disclosure: 'Disclosure', warrantyText: 'Warranty text',
     subtotal: 'Subtotal', hst: 'HST 13%', total: 'Total', payments: 'Payment schedule', preset: 'Preset', clauses: 'Payment terms', profile: 'About Golden Hill (shows at the start)',
     includeProfile: 'Include "About Golden Hill"', preview: 'Preview / PDF', markSent: 'Mark as sent (saves a copy)', status: 'Status',
-    draft: 'draft', sent: 'sent', signed: 'signed', declined: 'declined', expired: 'expired', viewed: 'viewed',
+    sendQuote: 'Send to client', copyLink: 'Copy link', waBtn: 'WhatsApp', mailBtn: 'Email', linkReady: 'Link for the client (they can read and sign online)', needSent: 'Save first: use "Mark as sent" to create the link.', copied: 'Link copied', signedBy: 'Signed by', draft: 'draft', sent: 'sent', signed: 'signed', declined: 'declined', expired: 'expired', viewed: 'viewed',
     active: 'Active', inactive: 'Removed', deactivate: 'Remove access', reactivate: 'Restore access', confirmDeact: 'Remove access for this person? They will lose access immediately. Their reports stay in the history.',
     addMember: 'Add invited person', fullName: 'Full name', role: 'Role', members: 'Crew on this job', assign: 'Assign',
     newTemplate: 'New template', duplicate: 'Duplicate', variant: 'Version', service: 'Service', name: 'Name', defaultYears: 'Default warranty (years)', activeT: 'Active',
@@ -40,7 +40,7 @@ const T = {
     scope: 'El trabajo incluye', specs: 'Materiales / provisiones', approach: 'Tipo', exclusions: 'No incluido', disclosure: 'Disclosure', warrantyText: 'Texto de garantía',
     subtotal: 'Subtotal', hst: 'HST 13%', total: 'Total', payments: 'Calendario de pagos', preset: 'Plantilla de pagos', clauses: 'Términos de pago', profile: 'Sobre Golden Hill (va al inicio)',
     includeProfile: 'Incluir "Sobre Golden Hill"', preview: 'Vista previa / PDF', markSent: 'Marcar como enviada (guarda copia)', status: 'Estado',
-    draft: 'borrador', sent: 'enviada', signed: 'firmada', declined: 'rechazada', expired: 'vencida', viewed: 'vista',
+    sendQuote: 'Enviar al cliente', copyLink: 'Copiar enlace', waBtn: 'WhatsApp', mailBtn: 'Correo', linkReady: 'Enlace para el cliente (puede leer y firmar en línea)', needSent: 'Primero usa "Marcar como enviada" para crear el enlace.', copied: 'Enlace copiado', signedBy: 'Firmada por', draft: 'borrador', sent: 'enviada', signed: 'firmada', declined: 'rechazada', expired: 'vencida', viewed: 'vista',
     active: 'Activo', inactive: 'Retirado', deactivate: 'Retirar acceso', reactivate: 'Restaurar acceso', confirmDeact: '¿Retirar el acceso a esta persona? Lo pierde de inmediato. Sus reportes se quedan en el historial.',
     addMember: 'Agregar persona invitada', fullName: 'Nombre completo', role: 'Rol', members: 'Equipo en esta obra', assign: 'Asignar',
     newTemplate: 'Nueva plantilla', duplicate: 'Duplicar', variant: 'Versión', service: 'Servicio', name: 'Nombre', defaultYears: 'Garantía por defecto (años)', activeT: 'Activa',
@@ -156,6 +156,7 @@ async function openQuote(id) {
       items: items.map(i => ({ id: i.id, service_key: i.service_key, variant: i.variant, title: i.title, price: i.price, years: i.warranty_years || 2, scope: i.scope || '', specs: i.specs || '', approach: i.approach || '', exclusions: i.exclusions || '', disclosures: i.note || '', warranty_text: i.warranty_text || '' }))
     };
   }
+  S.sendInfo = null; if (id) await loadSendInfo();
   S.view = 'quote'; render();
 }
 async function saveQuote(silent) {
@@ -194,10 +195,30 @@ async function markSent() {
   const d = S.draft, tt = totals(d);
   const prev = await must(sb.from('quote_snapshots').select('version').eq('quote_id', qid).order('version', { ascending: false }).limit(1));
   const content = { number: d.number, lang: d.lang, client: { name: d.client_name, phone: d.client_phone, email: d.client_email }, site_address: d.site_address, po: d.po_number, issue_date: d.issue_date, items: d.items, totals: tt, payments: schedule(d), clauses: d.clauses, include_profile: d.include_profile, profile: d.lang === 'es' ? S.settings?.profile_es || S.settings?.profile_en : S.settings?.profile_en };
-  await must(sb.from('quote_snapshots').insert({ company_id: S.profile.company_id, quote_id: qid, version: (prev[0]?.version || 0) + 1, content, sent_by: S.user.id }));
+  const snap = await must(sb.from('quote_snapshots').insert({ company_id: S.profile.company_id, quote_id: qid, version: (prev[0]?.version || 0) + 1, content, sent_by: S.user.id }).select('token,version'));
+  S.sendInfo = { token: snap[0].token };
   await must(sb.from('quotes').update({ status: 'sent' }).eq('id', qid));
   d.status = 'sent'; toast(t('saved')); render();
 }
+const QURL = tok => location.origin + location.pathname.replace(/[^/]*$/, '') + 'q.html?t=' + tok;
+async function loadSendInfo() {
+  const d = S.draft; S.sendInfo = null;
+  if (!d?.id) return;
+  const r = await must(sb.from('quote_snapshots').select('token,version,signed_at,signer_name,viewed_at').eq('quote_id', d.id).order('version', { ascending: false }).limit(1));
+  if (r[0]) S.sendInfo = { token: r[0].token, signed_at: r[0].signed_at, signer: r[0].signer_name, viewed_at: r[0].viewed_at };
+}
+function sendMsg() {
+  const d = S.draft, url = QURL(S.sendInfo.token), co = S.company?.name || 'Golden Hill Construction';
+  const es = d.lang === 'es';
+  const body = es ? `Hola ${d.client_name || ''}, aquí está tu cotización #${d.number} de ${co}. Puedes verla y aceptarla en línea aquí: ${url}` : `Hi ${d.client_name || ''}, here is your estimate #${d.number} from ${co}. You can review and accept it online here: ${url}`;
+  return { body, subject: (es ? 'Cotización #' : 'Estimate #') + d.number + ' - ' + co };
+}
+function sendWA() {
+  let p = String(S.draft.client_phone || '').replace(/\D/g, ''); if (p.length === 10) p = '1' + p;
+  window.open('https://wa.me/' + p + '?text=' + encodeURIComponent(sendMsg().body), '_blank');
+}
+function sendMail() { const m = sendMsg(); location.href = 'mailto:' + encodeURIComponent(S.draft.client_email || '') + '?subject=' + encodeURIComponent(m.subject) + '&body=' + encodeURIComponent(m.body); }
+async function copyLink() { const u = QURL(S.sendInfo.token); try { await navigator.clipboard.writeText(u); toast(t('copied')); } catch { prompt('', u); } }
 async function loadQuotes() { S.quotes = await must(sb.from('quotes').select('id,number,client_name,site_address,total,status,issue_date,lang').order('number', { ascending: false }).limit(100)); }
 async function loadTemplates() { S.templates = await must(sb.from('job_templates').select('*').order('sort').order('variant')); }
 async function loadSettings() { S.settings = (await must(sb.from('company_settings').select('*').limit(1)))[0] || null; }
@@ -296,6 +317,7 @@ function vQuote() {
     <label>${t('disclosure')}</label><textarea data-b="items.${n}.disclosures">${esc(i.disclosures)}</textarea></details></div>`).join('');
   const parts = schedule(d).map((p, n) => `<div class="row" style="margin-bottom:8px"><input class="grow" data-b="parts.${n}.label" value="${esc(p.label)}"><input class="pct" data-b="parts.${n}.pct" data-pct="1" inputmode="decimal" value="${esc(p.pct)}"><span class="mute" id="amt_${n}" style="width:92px;text-align:right">${money(p.amount)}</span><button class="btn sec sm" data-act="rmpart" data-v="${n}">✕</button></div>`).join('');
   const pctSum = d.parts.reduce((a, p) => a + num(p.pct), 0);
+  const si = S.sendInfo, sendCard = d.status === 'draft' && !si ? '' : `<div class="card"><div class="h2">${t('sendQuote')}</div>${si ? `<p class="mute" style="word-break:break-all">${t('linkReady')}<br>${esc(QURL(si.token))}</p>${si.signed_at ? `<p><span class="tag gold">${t('signedBy')}: ${esc(si.signer)}</span></p>` : ''}<div class="row wrap"><button class="btn" data-act="sendwa">${t('waBtn')}</button><button class="btn sec" data-act="sendmail">${t('mailBtn')}</button><button class="btn sec" data-act="copylink">${t('copyLink')}</button></div>` : `<p class="mute">${t('needSent')}</p><button class="btn sec sm" data-act="showlink">${t('sendQuote')}</button>`}</div>`;
   return shell(`<div class="h2"><button class="btn sec sm" data-act="backquotes">←</button><div class="grow">${t('quoteNo')}${esc(d.number)} <span class="tag gold">${t(d.status)}</span></div></div>
     <div class="card"><div class="row wrap"><div class="grow"><label>${t('quoteNo')}</label><input data-b="number" inputmode="numeric" value="${esc(d.number)}"></div><div class="grow"><label>${t('po')}</label><input data-b="po_number" value="${esc(d.po_number)}"></div></div>
       <label>${t('client_name')}</label><input data-b="client_name" value="${esc(d.client_name)}"><div class="row wrap"><div class="grow"><label>${t('phone')}</label><input data-b="client_phone" value="${esc(d.client_phone)}"></div><div class="grow"><label>${t('email')}</label><input data-b="client_email" value="${esc(d.client_email)}"></div></div>
@@ -307,7 +329,7 @@ function vQuote() {
     <div class="h2">${t('payments')}</div><div class="card"><label>${t('preset')}</label><select data-act="preset"><option value="">—</option>${presets.map(p => `<option value="${esc(p.key)}">${esc(p.label)}</option>`).join('')}</select><div class="sp"></div>${parts}
       <div class="row"><button class="btn sec sm" data-act="addpart">${t('addPart')}</button><span class="mute" id="pct_sum">${pctSum}%</span></div>
       <label>${t('clauses')}</label><textarea style="min-height:160px" data-b="clauses">${esc(d.clauses)}</textarea></div>
-    <div class="row wrap"><button class="btn" data-act="savequote">${t('save')}</button><button class="btn sec" data-act="preview">${t('preview')}</button><button class="btn sec" data-act="marksent">${t('markSent')}</button></div><div class="err">${esc(S.err)}</div>`, t('quotes'));
+    <div class="row wrap"><button class="btn" data-act="savequote">${t('save')}</button><button class="btn sec" data-act="preview">${t('preview')}</button><button class="btn sec" data-act="marksent">${t('markSent')}</button></div>${sendCard}<div class="err">${esc(S.err)}</div>`, t('quotes'));
 }
 function vTemplates() {
   const keys = [...new Set(S.templates.map(x => x.service_key))];
@@ -448,6 +470,10 @@ document.addEventListener('click', e => {
       case 'savequote': await saveQuote(); render(); break;
       case 'preview': openPreview(); break;
       case 'marksent': await markSent(); break;
+      case 'showlink': await loadSendInfo(); render(); break;
+      case 'sendwa': sendWA(); break;
+      case 'sendmail': sendMail(); break;
+      case 'copylink': await copyLink(); break;
       case 'newtpl': S.tpl = { id: null, name: '', service_key: '', variant: 'materials', lang: 'en', scope: '', specs: '', approach: '', exclusions: '', disclosures: '', warranty_text: '', default_warranty_years: 2, active: true }; S.view = 'tpl'; render(); break;
       case 'edittpl': S.tpl = { ...S.templates.find(x => x.id === v) }; S.view = 'tpl'; render(); break;
       case 'backtpl': S.view = null; await loadTemplates(); render(); break;
