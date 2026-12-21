@@ -21,20 +21,22 @@ const CALC_FIELDS = {
   framing: [['s2x4', '2x4 (#)', '2x4 (#)', 0], ['s2x6', '2x6 (#)', '2x6 (#)', 0], ['s2x8', '2x8 (#)', '2x8 (#)', 0], ['ply34', 'Plywood 3/4" (sheets)', 'Plywood 3/4" (hojas)', 0], ['ply12', 'Plywood 1/2" (sheets)', 'Plywood 1/2" (hojas)', 0], ['rebar', 'Rebar #4 (bars)', 'Varilla #4 (barras)', 0], ['nails', 'Nails 10" (boxes)', 'Clavos 10" (cajas)', 0], ['pl', 'PL glue (tubes)', 'Pegamento PL (tubos)', 0], ['anchors', 'Anchor bolts (#)', 'Pernos ancla (#)', 0]],
   parging: [['lf', 'Length (ft)', 'Longitud (ft)', 30], ['ht', 'Height (ft)', 'Altura (ft)', 4], ['coats', 'Coats (#)', 'Capas (#)', 2]]
 };
-const CAT_NAMES = { labour: ['Labour rates', 'Tarifas de mano de obra'], equipment: ['Equipment rates', 'Tarifas de equipo'], concrete: ['Concrete', 'Concreto'], aggregates: ['Aggregates', 'Agregados'], supplies: ['Supplies', 'Suministros'], asphalt: ['Asphalt', 'Asfalto'], turf: ['Turf', 'Pasto sintético'], drainage: ['Drainage', 'Drenaje'], lumber: ['Lumber / framing', 'Madera / estructura'], finishing: ['Parging / finishing', 'Pargeo / acabados'], other: ['Equipment, labour rates & markup', 'Equipo, tarifas y markup'] };
+const CAT_NAMES = { labour: ['Labour rates', 'Tarifas de mano de obra'], equipment: ['Equipment rates', 'Tarifas de equipo'], concrete: ['Concrete', 'Concreto'], aggregates: ['Aggregates', 'Agregados'], supplies: ['Supplies', 'Suministros'], asphalt: ['Asphalt', 'Asfalto'], turf: ['Turf', 'Pasto sintético'], drainage: ['Drainage', 'Drenaje'], lumber: ['Lumber / framing', 'Madera / estructura'], finishing: ['Parging / finishing', 'Pargeo / acabados'], disposal: ['Disposal (bins, triaxle, trucks)', 'Disposal (bins, triaxle, camiones)'], other: ['HST, markup & other', 'HST, markup y otros'] };
 
 const CALC_SERVICE = { concrete: 'svc03', interlock: 'svc06', retaining: 'svc08', excavation: 'svc02', turf: 'svc11' };
 const LAB = [['n_leader', 'Crew leaders', 'Jefes de cuadrilla', 'w_leader'], ['n_lead', 'Lead hands', 'Lead hands', 'w_lead'], ['n_helper', 'Helpers', 'Ayudantes', 'w_helper']];
-const EQP = [['h_exc', 'Excavator (hrs)', 'Excavadora (hrs)', 'o_excavator'], ['h_skid', 'Skid steer (hrs)', 'Skid steer (hrs)', 'e_skid'], ['h_plate', 'Plate compactor (hrs)', 'Compactadora (hrs)', 'e_plate']];
+const EQP = [['d_exc', 'Excavator (days)', 'Excavadora (días)', 'e_exc'], ['d_skid', 'Skid steer (days)', 'Skid steer (días)', 'e_skid'], ['d_plate', 'Plate compactor (days)', 'Compactadora (días)', 'e_plate']];
+const hf = () => (S.calc && S.calc.lab && S.calc.lab.hst === '0') ? 0 : priceOf('o_hst') / 100;
+const eqPrice = base => priceOf(base + (S.calc.lab.own === '1' ? '_own' : '_rent'));
 function priceOf(key) { const r = (S.prices || []).find(p => p.key === key); return r ? Number(r.price) : 0; }
 function calcInit() { if (!S.calc) S.calc = { type: 'concrete', area: 0, inp: {}, markup: null, lab: {} }; if (!S.calc.lab) S.calc.lab = {}; }
 function cIn(k, def) { const v = S.calc.inp[k]; return v === undefined || v === '' ? def : num(v); }
-async function loadPrices() { S.prices = await must(sb.from('price_book').select('*').order('sort')); }
+async function loadPrices() { S.prices = await must(sb.from('price_book').select('*').neq('active', false).order('sort')); }
 
 /* Returns {rows:[{label,qty,unit,price,cost}], notes:[]} */
 function calcRows() {
   const c = S.calc, es = S.lang === 'es', L = (a, b) => es ? b : a, area = num(c.area), sqm = area * 0.0929, rows = [], notes = [];
-  const add = (en, esl, qty, unit, price) => rows.push({ label: L(en, esl), qty, unit, price, cost: qty * price });
+  const add = (en, esl, qty, unit, price) => rows.push({ label: L(en, esl), qty, unit, price, cost: qty * price * (1 + hf()), hst: hf() > 0 });
   switch (c.type) {
     case 'concrete': {
       const dep = cIn('depth', 4), base = cIn('base', 4), specKey = c.inp.spec || 'c_f_32c2';
@@ -88,26 +90,34 @@ function calcRows() {
   return { rows, notes };
 }
 function calcLabour() {
-  const c = S.calc, es = S.lang === 'es', days = num(c.lab.days), rows = [], eq = [];
+  const c = S.calc, es = S.lang === 'es', days = num(c.lab.days), rows = [], eq = [], disp = [], h = hf(), L = (a, b) => es ? b : a;
   LAB.forEach(([k, en, esl, pk]) => { const n = num(c.lab[k]); if (n > 0 && days > 0) rows.push({ label: `${es ? esl : en}: ${n} × ${days} ${es ? 'días' : 'days'}`, cost: n * days * priceOf(pk) }); });
-  let hrs = 0; EQP.forEach(([k, en, esl, pk]) => { const h = num(c.lab[k]); if (h > 0) { hrs += h; eq.push({ label: `${es ? esl : en}: ${h} h × ${money(priceOf(pk))}`, cost: h * priceOf(pk) }); } });
-  if (hrs > 0) eq.push({ label: es ? `Combustible estimado (${hrs * 5} L)` : `Fuel estimate (${hrs * 5} L)`, cost: hrs * 5 * priceOf('o_fuel') });
+  const labSum = rows.reduce((x, y) => x + y.cost, 0), bp = priceOf('o_burden');
+  if (labSum > 0 && bp > 0) rows.push({ label: L(`Payroll burden ${bp}% (WSIB, CPP/EI, vacation)`, `Carga de nómina ${bp}% (WSIB, CPP/EI, vacaciones)`), cost: labSum * bp / 100 });
+  const own = c.lab.own === '1'; let fuelDays = 0;
+  EQP.forEach(([k, en, esl, pk]) => { const d = num(c.lab[k]); if (d > 0) { const pr = eqPrice(pk); if (k !== 'd_plate') fuelDays += d; eq.push({ label: `${es ? esl : en}: ${d} × ${money(pr)}${own ? '' : ' + HST'}`, cost: d * pr * (own ? 1 : 1 + h) }); } });
+  if (fuelDays > 0) eq.push({ label: L(`Fuel estimate (${fuelDays * priceOf('o_fuel_day')} L) + HST`, `Combustible estimado (${fuelDays * priceOf('o_fuel_day')} L) + HST`), cost: fuelDays * priceOf('o_fuel_day') * priceOf('o_fuel') * (1 + h) });
   const other = num(c.lab.other);
   if (other > 0) eq.push({ label: es ? 'Otros costos' : 'Other costs', cost: other });
-  return { labour: rows, equip: eq };
+  const dl = (n, label, price) => { if (n > 0) disp.push({ label, qty: n, unit: '', price, cost: n * price * (1 + h), hst: h > 0 }); };
+  dl(num(c.lab.d_tri), L('Triaxle loads', 'Viajes de triaxle'), priceOf('d_triaxle'));
+  dl(num(c.lab.d_truck), L('Dump truck trips', 'Viajes de camión de volteo'), priceOf('d_truck'));
+  const sz = c.lab.d_bins || '8';
+  dl(num(c.lab.d_binn), L(`Bins ${sz} yd (+${priceOf('d_binfuel')}% fuel)`, `Bins ${sz} yd (+${priceOf('d_binfuel')}% combustible)`), priceOf('d_bin' + sz) * (1 + priceOf('d_binfuel') / 100));
+  return { labour: rows, equip: eq, disp, own };
 }
 function calcTotals() {
   const c = S.calc, r = calcRows(), lb = calcLabour(), sum = a => a.reduce((x, y) => x + y.cost, 0);
-  const mat = sum(r.rows), lab = sum(lb.labour), eqp = sum(lb.equip), cost = mat + lab + eqp;
+  const mat = sum(r.rows), lab = sum(lb.labour), eqp = sum(lb.equip), dsp = sum(lb.disp), cost = mat + lab + eqp + dsp;
   const mu = (c.markup === null || c.markup === '' ? priceOf('o_markup') : num(c.markup)) / 100, price = cost * (1 + mu);
-  return { r, lb, mat, lab, eqp, cost, mu, price, rounded: Math.ceil(price / 10) * 10 };
+  return { r, lb, mat, lab, eqp, dsp, cost, mu, price, rounded: Math.ceil(price / 10) * 10 };
 }
 function calcOut() {
-  const T0 = calcTotals(), es = S.lang === 'es', { r, lb, mat, lab, eqp, cost, mu, price, rounded } = T0;
-  if (!r.rows.length && !lb.labour.length && !lb.equip.length) return `<p class="mute">${r.notes.join(' ') || t('calcEnter')}</p>`;
-  const line = x => `<div class="sum"><span>${esc(x.label)}${x.qty !== undefined ? `<br><span class="mute">${x.qty.toFixed(2)} ${esc(x.unit)} × ${money(x.price)}</span>` : ''}</span><b>${money(x.cost)}</b></div>`;
+  const T0 = calcTotals(), es = S.lang === 'es', { r, lb, mat, lab, eqp, dsp, cost, mu, price, rounded } = T0;
+  if (!r.rows.length && !lb.labour.length && !lb.equip.length && !lb.disp.length) return `<p class="mute">${r.notes.join(' ') || t('calcEnter')}</p>`;
+  const line = x => `<div class="sum"><span>${esc(x.label)}${x.qty !== undefined ? `<br><span class="mute">${x.qty.toFixed(2)} ${esc(x.unit)} × ${money(x.price)}${x.hst ? ' + HST' : ''}</span>` : ''}</span><b>${money(x.cost)}</b></div>`;
   const sec = (name, arr, tot) => arr.length ? `<div class="h2" style="margin:10px 0 2px">${name}</div>${arr.map(line).join('')}<div class="sum"><span class="mute">${t('subtotal')}</span><b>${money(tot)}</b></div>` : '';
-  return `<div class="card">${sec(t('materials'), r.rows, mat)}${r.notes.map(n => `<p class="mute" style="color:var(--gold)">⚠ ${esc(n)}</p>`).join('')}${sec(t('labour'), lb.labour, lab)}${sec(t('equip'), lb.equip, eqp)}
+  return `<div class="card">${sec(t('materials'), r.rows, mat)}${r.notes.map(n => `<p class="mute" style="color:var(--gold)">⚠ ${esc(n)}</p>`).join('')}${sec(t('labour'), lb.labour, lab)}${sec(t('equip'), lb.equip, eqp)}${sec(es ? 'Disposal' : 'Disposal', lb.disp, dsp)}${lb.own && lb.equip.some(e => /\$0\.00|× \$0 /.test(e.label)) ? `<p class="mute" style="color:var(--gold)">⚠ ${es ? 'Equipo propio sin tarifa: ponla en la lista de precios.' : 'Own equipment has no rate: set it in the price list.'}</p>` : ''}
     <div class="sum tot" style="color:var(--text)"><span>${t('totalCost')}</span><span>${money(cost)}</span></div>
     <div class="sum"><span>${t('markup')} ${Math.round(mu * 100)}%</span><b>${money(price - cost)}</b></div>
     <div class="sum tot"><span>${t('clientPrice')}</span><span>${money(price)}</span></div>
@@ -130,6 +140,13 @@ function vCalc() {
     <div class="row wrap">${fields}</div>
     <div class="h2" style="margin:10px 0 0">${t('labour')} / ${t('equip')}</div><div class="row wrap"><div class="grow"><label>${t('days')}</label><input data-l="days" inputmode="decimal" value="${esc(c.lab.days ?? '')}"></div>${LAB.map(([k, en, esl]) => `<div class="grow"><label>${es ? esl : en}</label><input data-l="${k}" inputmode="decimal" value="${esc(c.lab[k] ?? '')}"></div>`).join('')}</div>
     <div class="row wrap">${EQP.map(([k, en, esl]) => `<div class="grow"><label>${es ? esl : en}</label><input data-l="${k}" inputmode="decimal" value="${esc(c.lab[k] ?? '')}"></div>`).join('')}<div class="grow"><label>${t('otherCosts')}</label><input data-l="other" inputmode="decimal" value="${esc(c.lab.other ?? '')}"></div></div>
+    <div class="row wrap"><div class="grow"><label>${es ? 'Equipo' : 'Equipment'}</label><select data-l="own"><option value="0" ${c.lab.own !== '1' ? 'selected' : ''}>${es ? 'Renta' : 'Rental'}</option><option value="1" ${c.lab.own === '1' ? 'selected' : ''}>${es ? 'Propio' : 'Own'}</option></select></div>
+    <div class="grow"><label>${es ? 'HST en costos' : 'HST on costs'}</label><select data-l="hst"><option value="1" ${c.lab.hst !== '0' ? 'selected' : ''}>${es ? 'Incluir' : 'Include'} ${priceOf('o_hst')}%</option><option value="0" ${c.lab.hst === '0' ? 'selected' : ''}>${es ? 'No incluir' : 'Exclude'}</option></select></div></div>
+    <div class="h2" style="margin:10px 0 0">Disposal</div><div class="row wrap">
+    <div class="grow"><label>${es ? 'Viajes triaxle' : 'Triaxle loads'}</label><input data-l="d_tri" inputmode="decimal" value="${esc(c.lab.d_tri ?? '')}"></div>
+    <div class="grow"><label>${es ? 'Viajes camión' : 'Dump truck trips'}</label><input data-l="d_truck" inputmode="decimal" value="${esc(c.lab.d_truck ?? '')}"></div>
+    <div class="grow"><label>Bins (#)</label><input data-l="d_binn" inputmode="decimal" value="${esc(c.lab.d_binn ?? '')}"></div>
+    <div class="grow"><label>${es ? 'Tamaño bin' : 'Bin size'}</label><select data-l="d_bins">${[4, 6, 8, 10, 14].map(z => `<option value="${z}" ${(c.lab.d_bins || '8') == z ? 'selected' : ''}>${z} yd</option>`).join('')}</select></div></div>
     <label>${t('markup')} % <span class="mute">(${priceOf('o_markup')}%)</span></label><input data-c="markup" inputmode="decimal" value="${esc(c.markup ?? '')}" placeholder="${priceOf('o_markup')}"></div>
     <div id="calc_out">${calcOut()}</div><button class="btn sec" data-act="prices" style="width:100%">${t('priceList')}</button>`, t('calc'));
 }
