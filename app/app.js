@@ -19,7 +19,7 @@ const T = {
     scope: 'Work includes', specs: 'Materials / provisions', approach: 'Type', exclusions: 'Not included', disclosure: 'Disclosure', warrantyText: 'Warranty text',
     subtotal: 'Subtotal', hst: 'HST 13%', total: 'Total', payments: 'Payment schedule', preset: 'Preset', clauses: 'Payment terms', profile: 'About Golden Hill (shows at the start)',
     includeProfile: 'Include "About Golden Hill"', preview: 'Preview / PDF', markSent: 'Mark as sent (saves a copy)', status: 'Status',
-    sendQuote: 'Send to client', copyLink: 'Copy link', waBtn: 'WhatsApp', mailBtn: 'Email', linkReady: 'Link for the client (they can read and sign online)', needSent: 'Save first: use "Mark as sent" to create the link.', copied: 'Link copied', signedBy: 'Signed by', draft: 'draft', sent: 'sent', signed: 'signed', declined: 'declined', expired: 'expired', viewed: 'viewed',
+    jobInfo: 'Job details', jobAddr: 'Job address', quotedAmt: 'Quoted (before tax)', paidAmt: 'Collected', balance: 'Balance', followupDate: 'Follow-up date', saveInfo: 'Save details', finOnly: 'Only the office sees amounts.', sendQuote: 'Send to client', copyLink: 'Copy link', waBtn: 'WhatsApp', mailBtn: 'Email', linkReady: 'Link for the client (they can read and sign online)', needSent: 'Save first: use "Mark as sent" to create the link.', copied: 'Link copied', signedBy: 'Signed by', draft: 'draft', sent: 'sent', signed: 'signed', declined: 'declined', expired: 'expired', viewed: 'viewed',
     active: 'Active', inactive: 'Removed', deactivate: 'Remove access', reactivate: 'Restore access', confirmDeact: 'Remove access for this person? They will lose access immediately. Their reports stay in the history.',
     addMember: 'Add invited person', fullName: 'Full name', role: 'Role', members: 'Crew on this job', assign: 'Assign',
     newTemplate: 'New template', duplicate: 'Duplicate', variant: 'Version', service: 'Service', name: 'Name', defaultYears: 'Default warranty (years)', activeT: 'Active',
@@ -40,7 +40,7 @@ const T = {
     scope: 'El trabajo incluye', specs: 'Materiales / provisiones', approach: 'Tipo', exclusions: 'No incluido', disclosure: 'Disclosure', warrantyText: 'Texto de garantía',
     subtotal: 'Subtotal', hst: 'HST 13%', total: 'Total', payments: 'Calendario de pagos', preset: 'Plantilla de pagos', clauses: 'Términos de pago', profile: 'Sobre Golden Hill (va al inicio)',
     includeProfile: 'Incluir "Sobre Golden Hill"', preview: 'Vista previa / PDF', markSent: 'Marcar como enviada (guarda copia)', status: 'Estado',
-    sendQuote: 'Enviar al cliente', copyLink: 'Copiar enlace', waBtn: 'WhatsApp', mailBtn: 'Correo', linkReady: 'Enlace para el cliente (puede leer y firmar en línea)', needSent: 'Primero usa "Marcar como enviada" para crear el enlace.', copied: 'Enlace copiado', signedBy: 'Firmada por', draft: 'borrador', sent: 'enviada', signed: 'firmada', declined: 'rechazada', expired: 'vencida', viewed: 'vista',
+    jobInfo: 'Datos del trabajo', jobAddr: 'Dirección del trabajo', quotedAmt: 'Cotizado (antes de impuesto)', paidAmt: 'Cobrado', balance: 'Pendiente', followupDate: 'Fecha de seguimiento', saveInfo: 'Guardar datos', finOnly: 'Solo la oficina ve los montos.', sendQuote: 'Enviar al cliente', copyLink: 'Copiar enlace', waBtn: 'WhatsApp', mailBtn: 'Correo', linkReady: 'Enlace para el cliente (puede leer y firmar en línea)', needSent: 'Primero usa "Marcar como enviada" para crear el enlace.', copied: 'Enlace copiado', signedBy: 'Firmada por', draft: 'borrador', sent: 'enviada', signed: 'firmada', declined: 'rechazada', expired: 'vencida', viewed: 'vista',
     active: 'Activo', inactive: 'Retirado', deactivate: 'Retirar acceso', reactivate: 'Restaurar acceso', confirmDeact: '¿Retirar el acceso a esta persona? Lo pierde de inmediato. Sus reportes se quedan en el historial.',
     addMember: 'Agregar persona invitada', fullName: 'Nombre completo', role: 'Rol', members: 'Equipo en esta obra', assign: 'Asignar',
     newTemplate: 'Nueva plantilla', duplicate: 'Duplicar', variant: 'Versión', service: 'Servicio', name: 'Nombre', defaultYears: 'Garantía por defecto (años)', activeT: 'Activa',
@@ -97,7 +97,9 @@ async function openJob(id) {
     members = await must(sb.from('project_members').select('user_id').eq('project_id', id));
     allProfiles = await must(sb.from('profiles').select('id,full_name,role,active').eq('active', true));
   }
-  S.job = { ...j, work, reports, members: members.map(m => m.user_id), allProfiles };
+  let fin = null;
+  if (isOffice()) fin = (await must(sb.from('project_finance').select('*').eq('project_id', id).limit(1)))[0] || { quoted: 0, paid: 0, followup: null };
+  S.job = { ...j, work, reports, members: members.map(m => m.user_id), allProfiles, fin };
   S.view = 'job'; render();
 }
 
@@ -292,9 +294,13 @@ function vJob() {
   const work = j.work.map(w => `<div class="card"><h3>${esc(w.title)}</h3><div class="mute">${nl(w.scope)}</div></div>`).join('') || `<p class="mute">${t('noItems')}</p>`;
   const reps = j.reports.map(r => `<div class="card"><div class="mute">${esc(r.report_date)}</div><div>${nl(r.process_notes)}</div>${r.notes ? `<div class="mute">${nl(r.notes)}</div>` : ''}</div>`).join('') || `<p class="mute">${t('noItems')}</p>`;
   const crew = isOffice() ? `<div class="h2">${t('members')}</div><div class="card">${j.allProfiles.filter(p => !['owner', 'admin'].includes(p.role)).map(p => `<label style="display:flex;gap:10px;align-items:center;color:var(--text);margin:8px 0"><input type="checkbox" style="width:auto" data-act="member" data-v="${p.id}" ${j.members.includes(p.id) ? 'checked' : ''}>${esc(p.full_name)} <span class="tag">${esc(T[S.lang].roleNames[p.role] || p.role)}</span></label>`).join('')}</div>` : '';
+  const info = isOffice() ? `<div class="h2">${t('jobInfo')}</div><div class="card"><label>${t('jobAddr')}</label><input id="jb_addr" value="${esc(j.site_address || '')}">
+    <div class="row wrap"><div class="grow"><label>${t('quotedAmt')}</label><input id="jb_q" inputmode="decimal" value="${esc(j.fin.quoted || '')}"></div><div class="grow"><label>${t('paidAmt')}</label><input id="jb_p" inputmode="decimal" value="${esc(j.fin.paid || '')}"></div></div>
+    <div class="sum"><span>${t('balance')}</span><b>${money(num(j.fin.quoted) * 1 - num(j.fin.paid))}</b></div>
+    <label>${t('followupDate')}</label><input id="jb_f" type="date" value="${esc(j.fin.followup || '')}"><p class="mute">${t('finOnly')}</p><button class="btn" data-act="savejob">${t('saveInfo')}</button></div>` : '';
   return shell(`<div class="h2"><button class="btn sec sm" data-act="backjobs">←</button><div class="grow">${esc(j.site_address || j.name)}</div></div>
     <p class="mute">${esc(j.client_name || '')}</p>${!isOffice() ? `<p class="mute">${t('crewNote')}</p>` : ''}
-    <div class="h2">${t('work')}</div>${work}${crew}
+    ${info}<div class="h2">${t('work')}</div>${work}${crew}
     <div class="h2">${t('reports')}</div>
     <div class="card"><label>${t('process')}</label><textarea id="r_proc"></textarea><label>${t('notes')}</label><textarea id="r_notes"></textarea><div class="sp"></div><button class="btn" data-act="addreport">${t('addReport')}</button></div>${reps}`, t('jobs'));
 }
@@ -470,6 +476,12 @@ document.addEventListener('click', e => {
       case 'savequote': await saveQuote(); render(); break;
       case 'preview': openPreview(); break;
       case 'marksent': await markSent(); break;
+      case 'savejob': {
+        const id = S.job.id, g = x => document.getElementById(x).value.trim();
+        await must(sb.from('projects').update({ site_address: g('jb_addr') || null }).eq('id', id));
+        await must(sb.from('project_finance').upsert({ project_id: id, company_id: S.profile.company_id, quoted: num(g('jb_q')), paid: num(g('jb_p')), followup: g('jb_f') || null }, { onConflict: 'project_id' }));
+        toast(t('saved')); await openJob(id); break;
+      }
       case 'showlink': await loadSendInfo(); render(); break;
       case 'sendwa': sendWA(); break;
       case 'sendmail': sendMail(); break;
