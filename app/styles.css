@@ -52,3 +52,4 @@ details.ed summary{cursor:pointer;color:var(--gold);font-size:14px;padding:8px 0
 .svc:last-child{border:0}
 .price{max-width:130px;text-align:right}
 @media(min-width:700px){main{padding:24px}}
+.card .sum{margin-top:8px}

@@ -19,7 +19,7 @@ const T = {
     scope: 'Work includes', specs: 'Materials / provisions', approach: 'Type', exclusions: 'Not included', disclosure: 'Disclosure', warrantyText: 'Warranty text',
     subtotal: 'Subtotal', hst: 'HST 13%', total: 'Total', payments: 'Payment schedule', preset: 'Preset', clauses: 'Payment terms', profile: 'About Golden Hill (shows at the start)',
     includeProfile: 'Include "About Golden Hill"', preview: 'Preview / PDF', markSent: 'Mark as sent (saves a copy)', status: 'Status',
-    jobInfo: 'Job details', jobAddr: 'Job address', quotedAmt: 'Quoted (before tax)', paidAmt: 'Collected', balance: 'Balance', followupDate: 'Follow-up date', saveInfo: 'Save details', finOnly: 'Only the office sees amounts.', sendQuote: 'Send to client', copyLink: 'Copy link', waBtn: 'WhatsApp', mailBtn: 'Email', linkReady: 'Link for the client (they can read and sign online)', needSent: 'Save first: use "Mark as sent" to create the link.', copied: 'Link copied', signedBy: 'Signed by', draft: 'draft', sent: 'sent', signed: 'signed', declined: 'declined', expired: 'expired', viewed: 'viewed',
+    jobInfo: 'Job details', jobAddr: 'Job address', quotedAmt: 'Quoted (before tax)', paidAmt: 'Collected', balance: 'Balance', followupDate: 'Follow-up date', saveInfo: 'Save details', finOnly: 'Only the office sees amounts.', materials: 'Materials', labour: 'Labour', equip: 'Equipment', days: 'Days on site', otherCosts: 'Other costs ($)', totalCost: 'Total cost', realMargin: 'Margin on price', subtotal2: '', makeQuote: 'Create quote with this calculation', quoteReady: 'Quote created: add client and review the price', calc: 'Calculator', jobType: 'Job type', areaSqft: 'Area (sqft)', markup: 'Markup', clientPrice: 'Suggested price (+HST)', plusHst: 'Total with HST', calcEnter: 'Enter the area above.', priceList: 'Supplier price list', priceHint: 'Change a price and it is used by the calculator right away. Prices exclude HST.', sendQuote: 'Send to client', copyLink: 'Copy link', waBtn: 'WhatsApp', mailBtn: 'Email', linkReady: 'Link for the client (they can read and sign online)', needSent: 'Save first: use "Mark as sent" to create the link.', copied: 'Link copied', signedBy: 'Signed by', draft: 'draft', sent: 'sent', signed: 'signed', declined: 'declined', expired: 'expired', viewed: 'viewed',
     active: 'Active', inactive: 'Removed', deactivate: 'Remove access', reactivate: 'Restore access', confirmDeact: 'Remove access for this person? They will lose access immediately. Their reports stay in the history.',
     addMember: 'Add invited person', fullName: 'Full name', role: 'Role', members: 'Crew on this job', assign: 'Assign',
     newTemplate: 'New template', duplicate: 'Duplicate', variant: 'Version', service: 'Service', name: 'Name', defaultYears: 'Default warranty (years)', activeT: 'Active',
@@ -40,7 +40,7 @@ const T = {
     scope: 'El trabajo incluye', specs: 'Materiales / provisiones', approach: 'Tipo', exclusions: 'No incluido', disclosure: 'Disclosure', warrantyText: 'Texto de garantía',
     subtotal: 'Subtotal', hst: 'HST 13%', total: 'Total', payments: 'Calendario de pagos', preset: 'Plantilla de pagos', clauses: 'Términos de pago', profile: 'Sobre Golden Hill (va al inicio)',
     includeProfile: 'Incluir "Sobre Golden Hill"', preview: 'Vista previa / PDF', markSent: 'Marcar como enviada (guarda copia)', status: 'Estado',
-    jobInfo: 'Datos del trabajo', jobAddr: 'Dirección del trabajo', quotedAmt: 'Cotizado (antes de impuesto)', paidAmt: 'Cobrado', balance: 'Pendiente', followupDate: 'Fecha de seguimiento', saveInfo: 'Guardar datos', finOnly: 'Solo la oficina ve los montos.', sendQuote: 'Enviar al cliente', copyLink: 'Copiar enlace', waBtn: 'WhatsApp', mailBtn: 'Correo', linkReady: 'Enlace para el cliente (puede leer y firmar en línea)', needSent: 'Primero usa "Marcar como enviada" para crear el enlace.', copied: 'Enlace copiado', signedBy: 'Firmada por', draft: 'borrador', sent: 'enviada', signed: 'firmada', declined: 'rechazada', expired: 'vencida', viewed: 'vista',
+    jobInfo: 'Datos del trabajo', jobAddr: 'Dirección del trabajo', quotedAmt: 'Cotizado (antes de impuesto)', paidAmt: 'Cobrado', balance: 'Pendiente', followupDate: 'Fecha de seguimiento', saveInfo: 'Guardar datos', finOnly: 'Solo la oficina ve los montos.', materials: 'Materiales', labour: 'Mano de obra', equip: 'Equipo', days: 'Días en obra', otherCosts: 'Otros costos ($)', totalCost: 'Costo total', realMargin: 'Margen sobre el precio', makeQuote: 'Crear cotización con este cálculo', quoteReady: 'Cotización creada: agrega el cliente y revisa el precio', calc: 'Calculador', jobType: 'Tipo de trabajo', areaSqft: 'Área (sqft)', markup: 'Markup', clientPrice: 'Precio sugerido (+HST)', plusHst: 'Total con HST', calcEnter: 'Escribe el área arriba.', priceList: 'Lista de precios de proveedores', priceHint: 'Cambia un precio y el calculador lo usa de inmediato. Los precios no incluyen HST.', sendQuote: 'Enviar al cliente', copyLink: 'Copiar enlace', waBtn: 'WhatsApp', mailBtn: 'Correo', linkReady: 'Enlace para el cliente (puede leer y firmar en línea)', needSent: 'Primero usa "Marcar como enviada" para crear el enlace.', copied: 'Enlace copiado', signedBy: 'Firmada por', draft: 'borrador', sent: 'enviada', signed: 'firmada', declined: 'rechazada', expired: 'vencida', viewed: 'vista',
     active: 'Activo', inactive: 'Retirado', deactivate: 'Retirar acceso', reactivate: 'Restaurar acceso', confirmDeact: '¿Retirar el acceso a esta persona? Lo pierde de inmediato. Sus reportes se quedan en el historial.',
     addMember: 'Agregar persona invitada', fullName: 'Nombre completo', role: 'Rol', members: 'Equipo en esta obra', assign: 'Asignar',
     newTemplate: 'Nueva plantilla', duplicate: 'Duplicar', variant: 'Versión', service: 'Servicio', name: 'Nombre', defaultYears: 'Garantía por defecto (años)', activeT: 'Activa',
@@ -155,7 +155,7 @@ async function openQuote(id) {
       id: q.id, number: q.number, lang: q.lang, status: q.status, client_id: q.client_id, client_name: q.client_name || c.name || '', client_phone: c.phone || '', client_email: c.email || '',
       site_address: q.site_address || '', po_number: q.po_number || '', project_id: q.project_id, include_profile: q.include_profile,
       parts: q.payment_schedule || [], clauses: q.payment_clauses || '', issue_date: q.issue_date,
-      items: items.map(i => ({ id: i.id, service_key: i.service_key, variant: i.variant, title: i.title, price: i.price, years: i.warranty_years || 2, scope: i.scope || '', specs: i.specs || '', approach: i.approach || '', exclusions: i.exclusions || '', disclosures: i.note || '', warranty_text: i.warranty_text || '' }))
+      items: items.map(i => ({ id: i.id, service_key: i.service_key, variant: i.variant, title: i.title, price: i.price, years: i.warranty_years || 2, scope: i.scope || '', specs: i.specs || '', approach: i.approach || '', exclusions: i.exclusions || '', disclosures: i.note || '', warranty_text: i.warranty_text || '', est_cost: i.est_cost ?? null }))
     };
   }
   S.sendInfo = null; if (id) await loadSendInfo();
@@ -183,7 +183,7 @@ async function saveQuote(silent) {
   await must(sb.from('quote_items').delete().eq('quote_id', qid));
   if (d.items.length) await must(sb.from('quote_items').insert(d.items.map((i, n) => ({
     company_id: co, quote_id: qid, sort: n, title: i.title, scope: i.scope, specs: i.specs, approach: i.approach, exclusions: i.exclusions, note: i.disclosures,
-    warranty_years: Number(i.years), warranty_text: i.warranty_text, price: num(i.price), service_key: i.service_key, variant: i.variant
+    warranty_years: Number(i.years), warranty_text: i.warranty_text, price: num(i.price), service_key: i.service_key, variant: i.variant, est_cost: i.est_cost ?? null
   }))));
   // crew work list: titles + scope only, never prices
   await must(sb.from('work_items').delete().eq('project_id', project_id));
@@ -267,7 +267,7 @@ function openPreview() {
 /* ---------- views ---------- */
 function shell(inner, title) {
   const tabs = [['jobs', '🏗️', t('jobs')]];
-  if (isOffice()) tabs.push(['quotes', '🧾', t('quotes')], ['templates', '📋', t('templates')]);
+  if (isOffice()) tabs.push(['quotes', '🧾', t('quotes')], ['calc', '🧮', t('calc')], ['templates', '📋', t('templates')]);
   tabs.push(['team', '👥', t('team')]);
   return `<header class="top"><div class="logo">GT</div><h1>${esc(title || 'GoldenTrack Pro')}</h1>
     <div class="seg"><button data-act="lang" data-v="es" class="${S.lang === 'es' ? 'on' : ''}">ES</button><button data-act="lang" data-v="en" class="${S.lang === 'en' ? 'on' : ''}">EN</button></div></header>
@@ -402,7 +402,8 @@ function render() {
   else if (S.view === 'quote') h = vQuote();
   else if (S.view === 'tpl') h = vTpl();
   else if (S.view === 'settings') h = vSettings();
-  else h = { jobs: vJobs, quotes: vQuotes, templates: vTemplates, team: vTeam }[S.tab]();
+  else if (S.view === 'prices') h = vPrices();
+  else h = { jobs: vJobs, quotes: vQuotes, calc: vCalc, templates: vTemplates, team: vTeam }[S.tab]();
   el.innerHTML = h + vModal();
 }
 async function guard(fn) { try { S.err = ''; await fn(); } catch (e) { S.err = e.message || String(e); toast(S.err); render(); } }
@@ -411,6 +412,8 @@ function setPath(obj, path, val) { const p = path.split('.'); let o = obj; for (
 document.addEventListener('input', e => {
   const el = e.target;
   if (el.id === 'q') { S.q = el.value; clearTimeout(S._qt); S._qt = setTimeout(() => guard(async () => { await searchJobs(); const pos = el.selectionStart; render(); const n = document.getElementById('q'); n.focus(); n.setSelectionRange(pos, pos); }), 250); return; }
+  if (el.dataset.l !== undefined && S.calc) { S.calc.lab[el.dataset.l] = el.value; liveCalc(); return; }
+  if (el.dataset.c !== undefined && S.calc) { if (el.dataset.c === 'area') S.calc.area = el.value; else if (el.dataset.c === 'markup') S.calc.markup = el.value; else S.calc.inp[el.dataset.c] = el.value; liveCalc(); return; }
   if (el.dataset.b && S.draft) { setPath(S.draft, el.dataset.b, el.value); if (el.dataset.price || el.dataset.pct) liveTotals(); }
   if (el.dataset.t && S.tpl) setPath(S.tpl, el.dataset.t, el.value);
   if (el.dataset.s && S.settings) S.settings[el.dataset.s] = el.value;
@@ -418,6 +421,8 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   const el = e.target;
   if (el.dataset.b && el.tagName === 'SELECT' && S.draft) { setPath(S.draft, el.dataset.b, el.value); render(); }
+  if (el.dataset.act === 'ctype') { calcInit(); S.calc.type = el.value; S.calc.inp = {}; render(); return; }
+  if (el.dataset.pid) { guard(() => savePrice(el)); return; }
   if (el.dataset.act === 'preset') { const p = (S.settings?.payment_presets || []).find(x => x.key === el.value); if (p) { S.draft.parts = JSON.parse(JSON.stringify(p.parts)); render(); } }
   if (el.dataset.act === 'incprof') { S.draft.include_profile = el.checked; }
   if (el.dataset.act === 'tplactive') { S.tpl.active = el.checked; }
@@ -438,7 +443,7 @@ document.addEventListener('click', e => {
     switch (a) {
       case 'lang': S.lang = v; localStorage.setItem('gtp_lang', v); if (S.profile) sb.from('profiles').update({ language: v }).eq('id', S.user.id).then(() => { }); render(); break;
       case 'tab': S.tab = v; S.view = null; S.draft = null;
-        if (v === 'jobs') await searchJobs(); if (v === 'quotes') await loadQuotes(); if (v === 'templates') await loadTemplates(); if (v === 'team') await loadTeam();
+        if (v === 'jobs') await searchJobs(); if (v === 'quotes') await loadQuotes(); if (v === 'calc') await loadPrices(); if (v === 'templates') await loadTemplates(); if (v === 'team') await loadTeam();
         render(); break;
       case 'login': {
         const r = await sb.auth.signInWithPassword({ email: document.getElementById('em').value.trim(), password: document.getElementById('pw').value });
@@ -476,6 +481,9 @@ document.addEventListener('click', e => {
       case 'savequote': await saveQuote(); render(); break;
       case 'preview': openPreview(); break;
       case 'marksent': await markSent(); break;
+      case 'calc2quote': await calcToQuote(); break;
+      case 'prices': if (!S.prices) await loadPrices(); S.view = 'prices'; render(); break;
+      case 'backcalc': S.view = null; render(); break;
       case 'savejob': {
         const id = S.job.id, g = x => document.getElementById(x).value.trim();
         await must(sb.from('projects').update({ site_address: g('jb_addr') || null }).eq('id', id));
