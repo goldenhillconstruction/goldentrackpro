@@ -42,7 +42,7 @@ function vDash() {
     <div class="h2">${LL('Recent jobs', 'Obras recientes')}</div>${recent}`, LL('Dashboard', 'Resumen'));
 }
 
-function vFinance() {
+function vFinBase() {
   if (!S.biz) return shell(`<p class="boot">${t('loading')}</p>`, LL('Finance', 'Finanzas'));
   const js = bizJobs(), rev = js.reduce((a, j) => a + j.quoted, 0), paid = js.reduce((a, j) => a + j.paid, 0), n = js.length;
   const byType = {}; js.forEach(j => { const k = j.job_type || LL('Other', 'Otro'); byType[k] = (byType[k] || 0) + j.quoted; });
