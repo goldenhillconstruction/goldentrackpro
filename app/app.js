@@ -99,7 +99,8 @@ async function openJob(id) {
   }
   let fin = null;
   if (isOffice()) fin = (await must(sb.from('project_finance').select('*').eq('project_id', id).limit(1)))[0] || { quoted: 0, paid: 0, followup: null };
-  S.job = { ...j, work, reports, members: members.map(m => m.user_id), allProfiles, fin };
+  const photos = await loadReportPhotos(reports);
+  S.job = { ...j, work, reports, photos, members: members.map(m => m.user_id), allProfiles, fin };
   S.view = 'job'; render();
 }
 
@@ -292,7 +293,7 @@ function vJobs() {
 function vJob() {
   const j = S.job;
   const work = j.work.map(w => `<div class="card"><h3>${esc(w.title)}</h3><div class="mute">${nl(w.scope)}</div></div>`).join('') || `<p class="mute">${t('noItems')}</p>`;
-  const reps = j.reports.map(r => `<div class="card"><div class="mute">${esc(r.report_date)}</div><div>${nl(r.process_notes)}</div>${r.notes ? `<div class="mute">${nl(r.notes)}</div>` : ''}</div>`).join('') || `<p class="mute">${t('noItems')}</p>`;
+  const reps = j.reports.map(r => `<div class="card"><div class="mute">${esc(r.report_date)}</div><div>${nl(r.process_notes)}</div>${r.notes ? `<div class="mute">${nl(r.notes)}</div>` : ''}${photosHTML(r.id)}</div>`).join('') || `<p class="mute">${t('noItems')}</p>`;
   const crew = isOffice() ? `<div class="h2">${t('members')}</div><div class="card">${j.allProfiles.filter(p => !['owner', 'admin'].includes(p.role)).map(p => `<label style="display:flex;gap:10px;align-items:center;color:var(--text);margin:8px 0"><input type="checkbox" style="width:auto" data-act="member" data-v="${p.id}" ${j.members.includes(p.id) ? 'checked' : ''}>${esc(p.full_name)} <span class="tag">${esc(T[S.lang].roleNames[p.role] || p.role)}</span></label>`).join('')}</div>` : '';
   const info = isOffice() ? `<div class="h2">${t('jobInfo')}</div><div class="card"><label>${t('jobAddr')}</label><input id="jb_addr" value="${esc(j.site_address || '')}">
     <div class="row wrap"><div class="grow"><label>${t('quotedAmt')}</label><input id="jb_q" inputmode="decimal" value="${esc(j.fin.quoted || '')}"></div><div class="grow"><label>${t('paidAmt')}</label><input id="jb_p" inputmode="decimal" value="${esc(j.fin.paid || '')}"></div></div>
@@ -302,7 +303,7 @@ function vJob() {
     <p class="mute">${esc(j.client_name || '')}</p>${!isOffice() ? `<p class="mute">${t('crewNote')}</p>` : ''}
     ${info}<div class="h2">${t('work')}</div>${work}${crew}
     <div class="h2">${t('reports')}</div>
-    <div class="card"><label>${t('process')}</label><textarea id="r_proc"></textarea><label>${t('notes')}</label><textarea id="r_notes"></textarea><div class="sp"></div><button class="btn" data-act="addreport">${t('addReport')}</button></div>${reps}`, t('jobs'));
+    <div class="card"><label>${t('process')}</label><textarea id="r_proc"></textarea><label>${t('notes')}</label><textarea id="r_notes"></textarea><label>${LL('Photos', 'Fotos')}</label><input id="r_files" type="file" accept="image/*" multiple><div id="r_filesn" class="mute"></div><div class="sp"></div><button class="btn" data-act="addreport">${t('addReport')}</button></div>${reps}`, t('jobs'));
 }
 function vQuotes() {
   const rows = S.quotes.map(q => `<div class="card click" data-act="quote" data-v="${q.id}"><div class="row"><div class="grow"><h3>#${q.number} · ${esc(q.client_name || '')}</h3><div class="mute">${esc(q.site_address || '')}</div></div><div style="text-align:right"><b>${money(q.total)}</b><br><span class="tag gold">${t(q.status)}</span></div></div></div>`).join('');
@@ -475,8 +476,9 @@ document.addEventListener('click', e => {
       case 'backclients': S.view = null; S.client = null; render(); break;
       case 'saveclient': await saveClientForm(); break;
       case 'addreport': {
-        const p = document.getElementById('r_proc').value.trim(), n = document.getElementById('r_notes').value.trim(); if (!p && !n) return;
-        await must(sb.from('daily_reports').insert({ company_id: S.profile.company_id, project_id: S.job.id, author_id: S.user.id, process_notes: p, notes: n }));
+        const p = document.getElementById('r_proc').value.trim(), n = document.getElementById('r_notes').value.trim(), files = [...document.getElementById('r_files').files]; if (!p && !n && !files.length) return;
+        const rep = (await must(sb.from('daily_reports').insert({ company_id: S.profile.company_id, project_id: S.job.id, author_id: S.user.id, process_notes: p, notes: n }).select('id,project_id')))[0];
+        if (files.length) { try { await uploadReportPhotos(rep, files); } catch (e) { toast(LL('Report saved, but a photo failed: ', 'Reporte guardado, pero falló una foto: ') + e.message); await openJob(S.job.id); break; } }
         toast(t('saved')); await openJob(S.job.id); break;
       }
       case 'newquote': await openQuote(null); break;

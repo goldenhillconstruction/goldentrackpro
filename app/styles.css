@@ -66,3 +66,5 @@ details.ed summary{cursor:pointer;color:var(--gold);font-size:14px;padding:8px 0
 .cal-d{padding:6px 0 4px;border-radius:8px;cursor:pointer;min-height:42px;font-size:14px}
 .cal-d.today{border:1px solid var(--goldd)}.cal-d.sel{background:var(--panel2);color:var(--gold)}
 .cal-d .dots{display:flex;gap:2px;justify-content:center;margin-top:3px;min-height:6px}.cal-d .dots i{width:6px;height:6px;border-radius:50%}
+
+.phgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;margin-top:8px}.phgrid img{width:100%;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
