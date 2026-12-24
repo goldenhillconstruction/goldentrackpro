@@ -4,6 +4,19 @@ const OH_DEF = { truck: 0, insurance: 0, fuel: 0, phone: 0, tools: 0, marketing:
 const OH_LAB = { truck: ['Truck payment', 'Pago de camión'], insurance: ['Insurance', 'Seguro'], fuel: ['Fuel', 'Combustible'], phone: ['Phone', 'Teléfono'], tools: ['Tools & equipment', 'Herramientas'], marketing: ['Marketing', 'Publicidad'], software: ['Software & apps', 'Software y apps'], other: ['Other', 'Otros'], days: ['Working days / month', 'Días de trabajo / mes'], hours: ['Hours / day', 'Horas por día'], margin: ['Desired profit margin %', 'Margen de ganancia deseado %'], crew: ['Crew size', 'Tamaño de cuadrilla'], labour: ['Daily labour cost (whole crew) $', 'Costo diario de mano de obra (cuadrilla) $'] };
 const ls = { get: (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
+const dbPrefs = () => S.settings && Object.prototype.hasOwnProperty.call(S.settings, 'app_prefs');
+function prefGet(k, d) { const p = dbPrefs() ? S.settings.app_prefs : null; if (p && p[k] !== undefined) return p[k]; return ls.get('gtp_' + k, d); }
+function prefSet(k, v) {
+  ls.set('gtp_' + k, v);
+  if (!dbPrefs()) return;
+  S.settings.app_prefs = { ...(S.settings.app_prefs || {}), [k]: v };
+  clearTimeout(S._pt); S._pt = setTimeout(() => sb.from('company_settings').update({ app_prefs: S.settings.app_prefs }).eq('id', S.settings.id).then(r => { if (r.error) toast(r.error.message); }), 500);
+}
+function prefMigrate(k) { // si ya escribiste datos en este dispositivo y la base de datos está vacía, los sube
+  if (!dbPrefs()) return; const p = S.settings.app_prefs || {}; if (p[k] !== undefined) return;
+  const loc = ls.get('gtp_' + k, undefined); if (loc !== undefined) prefSet(k, loc);
+}
+const pn = x => { const m = String(x ?? '').trim().match(/^([\d.]+)\s*-\s*([\d.]+)$/); return m ? (Number(m[1]) + Number(m[2])) / 2 : Number(x); };
 function finSeg() {
   const m = S.finMode || 'fin', b = (k, en, es) => `<button data-act="finmode" data-v="${k}" class="${m === k ? 'on' : ''}">${LL(en, es)}</button>`;
   return `<div class="seg" style="margin-bottom:12px;overflow-x:auto">${b('fin', 'Finance', 'Finanzas')}${b('rep', 'Reports', 'Reportes')}${b('kpi', 'KPIs', 'KPIs')}${b('oh', 'Overhead', 'Overhead')}</div>`;
@@ -35,10 +48,11 @@ function repBody() {
 }
 
 function kpiBody() {
+  prefMigrate('target');
   const es = S.lang === 'es', jobs = S.biz.jobs, qs = S.biz.quotes, n = jobs.length, rev = jobs.reduce((a, j) => a + j.quoted, 0), paid = jobs.reduce((a, j) => a + j.paid, 0);
   const sent = qs.filter(q => ['sent', 'signed'].includes(q.status)).length, signed = qs.filter(q => q.status === 'signed').length;
   const conv = sent ? Math.round(signed / sent * 100) : null, done = jobs.filter(j => ['done', 'invoiced'].includes(j.status)).length;
-  const cy = String(new Date().getFullYear()), target = ls.get('gtp_target', 300000), yrev = jobs.filter(j => (j.date || '').startsWith(cy)).reduce((a, j) => a + j.quoted, 0);
+  const cy = String(new Date().getFullYear()), target = prefGet('target', 300000), yrev = jobs.filter(j => (j.date || '').startsWith(cy)).reduce((a, j) => a + j.quoted, 0);
   const openRem = (S.ag && S.ag.rems ? S.ag.rems : []).filter(r => !r.done).length;
   const kc = (name, val, sub, p) => `<div class="card"><div class="mute">${name}</div><div style="font-size:22px;font-weight:700;color:var(--gold)">${val}</div><div class="mute">${sub}</div>${p === null ? '' : `<div style="height:6px;background:var(--panel2);border-radius:4px;margin-top:6px"><div style="height:6px;width:${Math.min(100, p)}%;background:var(--gold);border-radius:4px"></div></div>`}</div>`;
   return `<div class="mcs" style="display:block">
@@ -47,32 +61,33 @@ function kpiBody() {
     ${kc(LL('Collection rate', 'Cobrado del total'), (rev ? Math.round(paid / rev * 100) : 0) + '%', `${money(paid)} ${LL('of', 'de')} ${money(rev)}`, rev ? Math.round(paid / rev * 100) : 0)}
     ${kc(LL('Jobs completed', 'Obras terminadas'), `${done}/${n}`, LL('done or invoiced', 'terminadas o facturadas'), n ? Math.round(done / n * 100) : 0)}
     ${kc(LL(`Annual target ${cy}`, `Meta anual ${cy}`), money(yrev), `${target ? Math.round(yrev / target * 100) : 0}% ${LL('of', 'de')} ${money(target)}`, target ? Math.round(yrev / target * 100) : 0)}
-    <div class="card"><label>${LL('Annual target ($)', 'Meta anual ($)')}</label><input id="kpi_target" inputmode="decimal" value="${esc(target)}"><p class="mute">${LL('Saved on this device.', 'Se guarda en este dispositivo.')}</p></div>
+    <div class="card"><label>${LL('Annual target ($)', 'Meta anual ($)')}</label><input id="kpi_target" inputmode="decimal" value="${esc(target)}"><p class="mute">${LL('Saved for the whole office, on any device.', 'Se guarda para toda la oficina, en cualquier dispositivo.')}</p></div>
     ${kc(LL('Clients', 'Clientes'), S.biz.clients.length, `${openRem} ${LL('open reminders', 'recordatorios abiertos')}`, null)}</div>
     <div class="h2">${LL('Company standards', 'Estándares de la empresa')}</div><div class="card">${SOPS.map(s => `<div class="row" style="margin-bottom:8px"><span style="width:8px;height:8px;border-radius:50%;background:var(--gold);flex:none"></span><div class="grow">${LL(s[0], s[1])}</div></div>`).join('')}</div>`;
 }
 
 function ohCalc(v) {
-  const total = ['truck', 'insurance', 'fuel', 'phone', 'tools', 'marketing', 'software', 'other'].reduce((a, k) => a + (Number(v[k]) || 0), 0);
-  const days = Number(v.days) || 22, hours = Number(v.hours) || 9, margin = Number(v.margin) || 25, crew = Number(v.crew) || 3, lab = Number(v.labour) || 1200, wh = days * hours;
+  const total = ['truck', 'insurance', 'fuel', 'phone', 'tools', 'marketing', 'software', 'other'].reduce((a, k) => a + (pn(v[k]) || 0), 0);
+  const days = pn(v.days) || 22, hours = pn(v.hours) || 9, margin = pn(v.margin) || 25, crew = pn(v.crew) || 3, lab = pn(v.labour) || 1200, wh = days * hours;
   const ohHr = total / wh, labHr = (lab * days) / wh / crew, base = ohHr + labHr, rate = base * (1 + margin / 100);
   return { total, ohHr, base, rate, rateDay: rate * hours, minJob: total * (1 + margin / 100) / days, margin, crew };
 }
 function ohOut() {
-  const r = ohCalc(ls.get('gtp_oh', OH_DEF)), c = (l, v, cls = '') => `<div class="mc"><div class="mc-l">${l}</div><div class="mc-v ${cls}">${money(v)}</div></div>`;
+  const r = ohCalc({ ...OH_DEF, ...prefGet('oh', {}) }), c = (l, v, cls = '') => `<div class="mc"><div class="mc-l">${l}</div><div class="mc-v ${cls}">${money(v)}</div></div>`;
   return `<div class="mcs">${c(LL('Monthly overhead', 'Overhead mensual'), r.total, 'bad')}${c(LL('Overhead per hour', 'Overhead por hora'), r.ohHr)}${c(LL('Base cost / hr (with labour)', 'Costo base/hora (con mano de obra)'), r.base)}${c(LL('Min rate / hour', 'Tarifa mínima/hora'), r.rate, 'gold')}${c(LL('Min rate / day', 'Tarifa mínima/día'), r.rateDay, 'gold')}${c(LL('Min profitable job / day', 'Trabajo mínimo rentable/día'), r.minJob, 'ok')}</div>
     <p class="mute">${LL(`To cover all fixed costs and earn ${r.margin}% profit, bill at least ${money(r.rateDay)} per working day with a crew of ${r.crew}.`, `Para cubrir tus gastos fijos y ganar ${r.margin}%, necesitas facturar mínimo ${money(r.rateDay)} por día de trabajo con una cuadrilla de ${r.crew}.`)}</p>`;
 }
 function ohBody() {
-  const v = ls.get('gtp_oh', OH_DEF), es = S.lang === 'es';
-  return `<p class="mute">${LL('Enter your monthly fixed costs to learn the minimum you must bill. This helps you choose your markup. Saved on this device.', 'Escribe tus gastos fijos mensuales para saber cuánto necesitas facturar como mínimo. Te ayuda a escoger tu markup. Se guarda en este dispositivo.')}</p>
+  prefMigrate('oh');
+  const v = { ...OH_DEF, ...prefGet('oh', {}) }, es = S.lang === 'es';
+  return `<p class="mute">${LL('Enter your monthly fixed costs to learn the minimum you must bill. This helps you choose your markup. Saved for the whole office, on any device.', 'Escribe tus gastos fijos mensuales para saber cuánto necesitas facturar como mínimo. Te ayuda a escoger tu markup. Se guarda para toda la oficina, en cualquier dispositivo.')}</p>
     <div class="card"><div class="row wrap">${Object.keys(OH_DEF).map(k => `<div class="grow" style="min-width:140px"><label>${OH_LAB[k][es ? 1 : 0]}</label><input data-oh="${k}" inputmode="decimal" value="${esc(v[k] ?? OH_DEF[k])}"></div>`).join('')}</div></div><div id="oh_out">${ohOut()}</div>`;
 }
 document.addEventListener('input', e => {
   const el = e.target;
-  if (el.dataset && el.dataset.oh) { const v = ls.get('gtp_oh', { ...OH_DEF }); v[el.dataset.oh] = el.value; ls.set('gtp_oh', v); const o = document.getElementById('oh_out'); if (o) o.innerHTML = ohOut(); }
+  if (el.dataset && el.dataset.oh) { const v = { ...OH_DEF, ...prefGet('oh', {}) }; v[el.dataset.oh] = el.value; prefSet('oh', v); const o = document.getElementById('oh_out'); if (o) o.innerHTML = ohOut(); }
 });
-document.addEventListener('change', e => { if (e.target.id === 'kpi_target') { ls.set('gtp_target', Number(e.target.value) || 0); render(); } });
+document.addEventListener('change', e => { if (e.target.id === 'kpi_target') { prefSet('target', Number(e.target.value) || 0); render(); } });
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   if (el.dataset.act === 'finmode') { S.finMode = el.dataset.v; render(); }
