@@ -11,7 +11,8 @@ async function loadAgenda() {
       must(sb.from('events').select('*').order('event_date').order('start_time')),
       must(sb.from('reminders').select('*').order('created_at', { ascending: false }))
     ]);
-    S.ag = { events: ev, rems: rm, ok: true };
+    let tok = null; try { const cs = await sb.from('company_settings').select('calendar_token').maybeSingle(); tok = cs.data && cs.data.calendar_token; } catch (e) { }
+    S.ag = { events: ev, rems: rm, ok: true, tok };
   } catch (e) { S.ag = { events: [], rems: [], ok: false }; }
   if (!S.agMode) S.agMode = 'cal';
   if (!S.calM) { const n = new Date(); S.calM = { y: n.getFullYear(), m: n.getMonth() }; }
@@ -24,6 +25,16 @@ function googleCalUrl(e) {
   else { const endT = en || String(Math.min(23, Number(st.slice(0, 2)) + 1)).padStart(2, '0') + st.slice(2); dates = `${d}T${st}00/${d}T${endT}00`; }
   const q = new URLSearchParams({ action: 'TEMPLATE', text: e.title || '', dates, ctz: 'America/Toronto', details: [e.notes, e.client_name && ('Client: ' + e.client_name)].filter(Boolean).join('\n'), location: e.location || '' });
   return 'https://calendar.google.com/calendar/render?' + q.toString();
+}
+const FEED = tok => `${SUPA_URL}/functions/v1/calendar-feed?t=${tok}`;
+function syncCard() {
+  const tok = S.ag.tok;
+  if (!tok) return `<div class="card"><h3>📅 ${LL('Sync with Google Calendar', 'Sincronizar con Google Calendar')}</h3><p class="mute">${LL('Run patch 9 in Supabase to get your private calendar link.', 'Corre el parche 9 en Supabase para obtener tu link privado de calendario.')}</p></div>`;
+  return `<div class="card"><h3>📅 ${LL('Sync with Google Calendar', 'Sincronizar con Google Calendar')}</h3>
+    <p class="mute">${LL('1. On a computer open Google Calendar. 2. Other calendars (+) → From URL. 3. Paste this private link → Add calendar. Your events then appear in Google automatically (Google refreshes every few hours).', '1. En una computadora abre Google Calendar. 2. Otros calendarios (+) → Desde URL. 3. Pega este link privado → Agregar calendario. Tus eventos aparecen solos en Google (Google lo actualiza cada unas horas).')}</p>
+    <input id="calurl" readonly value="${esc(FEED(tok))}" onclick="this.select()"><div class="sp"></div>
+    <div class="row"><button class="btn sm" data-act="copycal">${LL('Copy link', 'Copiar link')}</button><button class="btn sec sm" data-act="regencal">${LL('Make a new link', 'Crear link nuevo')}</button></div>
+    <p class="mute">${LL('Anyone with this link can see your events. If it leaks, make a new link.', 'Quien tenga este link puede ver tus eventos. Si se filtra, crea uno nuevo.')}</p></div>`;
 }
 const evLine = e => {
   const cl = (S.biz?.clients || []).find(c => c.id === e.client_id);
@@ -50,7 +61,7 @@ function vAgenda() {
   const sel = S.ag.events.filter(e => e.event_date === S.calSel), up = S.ag.events.filter(e => e.event_date >= td).slice(0, 8);
   return shell(`${seg}${warn}<div class="card"><div class="row"><button class="btn sec sm" data-act="calprev">‹</button><div class="grow" style="text-align:center"><b>${MON[S.lang === 'es' ? 'es' : 'en'][m]} ${y}</b></div><button class="btn sec sm" data-act="calnext">›</button></div><div class="cal">${cells}</div></div>
     <div class="row" style="margin:6px 0"><div class="grow h2" style="margin:0">${esc(S.calSel)}</div><button class="btn sm" data-act="newevent">+ ${LL('Event', 'Evento')}</button></div>${sel.map(evLine).join('') || `<p class="mute">${LL('No events this day.', 'Sin eventos este día.')}</p>`}
-    <div class="h2">${LL('Upcoming', 'Próximos')}</div>${up.map(evLine).join('') || `<p class="mute">—</p>`}`, LL('Agenda', 'Agenda'));
+    <div class="h2">${LL('Upcoming', 'Próximos')}</div>${up.map(evLine).join('') || `<p class="mute">—</p>`}<div class="sp"></div>${syncCard()}`, LL('Agenda', 'Agenda'));
 }
 
 function vEvent() {
@@ -100,6 +111,8 @@ async function agendaAct(a, v) {
       await must(sb.from('reminders').insert({ company_id: S.profile.company_id, text: g('rm_t'), priority: g('rm_p'), due_date: g('rm_d') || null, project_id: g('rm_j') || null, created_by: S.user.id }));
       await loadAgenda(); S.view = null; S.rem = null; render(); toast(t('saved')); return true;
     }
+    case 'copycal': { const u = document.getElementById('calurl').value; try { await navigator.clipboard.writeText(u); toast(LL('Link copied', 'Link copiado')); } catch (e) { document.getElementById('calurl').select(); toast(LL('Select and copy the link', 'Selecciona y copia el link')); } return true; }
+    case 'regencal': { if (!confirm(LL('The old link will stop working. Continue?', 'El link anterior dejará de funcionar. ¿Continuar?'))) return true; S.ag.tok = await must(sb.rpc('regen_calendar_token')); render(); toast(t('saved')); return true; }
     case 'remdone': await must(sb.from('reminders').update({ done: true, done_at: new Date().toISOString() }).eq('id', v)); await loadAgenda(); render(); toast(t('saved')); return true;
   }
   return false;
