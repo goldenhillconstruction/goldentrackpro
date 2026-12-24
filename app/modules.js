@@ -37,6 +37,7 @@ function vDash() {
   return shell(`${yearSel()}
     <div class="mcs">${mc(LL('Active jobs', 'Obras activas'), active, 'gold', `${pendingQ} ${LL('quotes pending', 'cotiz. pendientes')}`)}${mc(LL('Collected', 'Cobrado'), money(paid), 'ok', `${LL('of', 'de')} ${money(rev)}`)}${mc(LL('Outstanding', 'Por cobrar'), money(rev - paid), 'bad')}${mc(LL('Total quoted', 'Total cotizado'), money(rev))}</div>
     <div class="h2">${LL('Quoted by month', 'Cotizado por mes')} ${yr}</div><div class="card">${chart}</div>
+    ${(() => { const A = S.ag || { events: [], rems: [] }, tds = todayStr(), te = A.events.filter(e => e.event_date === tds), ur = A.rems.filter(r => !r.done && r.priority === 'urgent').slice(0, 3); return `<div class="h2">${LL('Today', 'Hoy')}</div>${te.map(evLine).join('') || `<p class="mute">${LL('No events today.', 'Sin eventos hoy.')}</p>`}${ur.length ? `<div class="h2">${LL('Urgent reminders', 'Recordatorios urgentes')}</div>${ur.map(remLine).join('')}` : ''}`; })()}
     <div class="h2">${LL('Follow-ups (next 7 days)', 'Seguimientos (próx. 7 días)')}</div>${fu.map(j => `<div class="card click" data-act="job" data-v="${j.id}"><div class="row"><div class="grow"><b>${esc(j.name)}</b><div class="mute">${esc(j.client_name || '')}</div></div><span class="tag ${j.followup < td ? 'off' : 'gold'}">${esc(j.followup)}</span></div></div>`).join('') || `<p class="mute">${LL('Nothing due.', 'Nada pendiente.')}</p>`}
     <div class="h2">${LL('Recent jobs', 'Obras recientes')}</div>${recent}`, LL('Dashboard', 'Resumen'));
 }
@@ -73,7 +74,7 @@ function vClient() {
     ${js.length ? `<div class="h2">${LL('Jobs', 'Obras')}</div>${js.map(jobRow).join('')}` : ''}`, LL('Clients', 'Clientes'));
 }
 
-async function openBizTab(v) { if (['dash', 'fin', 'clients'].includes(v)) await loadBiz(); }
+async function openBizTab(v) { if (['dash', 'fin', 'clients', 'agenda'].includes(v)) await loadBiz(); if (v === 'dash' || v === 'agenda') await loadAgenda(); }
 async function saveClientForm() {
   const g = x => document.getElementById(x).value.trim(), c = S.client;
   if (!g('cl_n')) { toast(LL('Enter a name', 'Escribe un nombre')); return; }

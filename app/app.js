@@ -266,7 +266,7 @@ function openPreview() {
 
 /* ---------- views ---------- */
 function shell(inner, title) {
-  const tabs = isOffice() ? [['dash', '📊', LL('Dashboard', 'Resumen')], ['jobs', '🏗️', t('jobs')]] : [['jobs', '🏗️', t('jobs')]];
+  const tabs = isOffice() ? [['dash', '📊', LL('Dashboard', 'Resumen')], ['agenda', '📅', LL('Agenda', 'Agenda')], ['jobs', '🏗️', t('jobs')]] : [['jobs', '🏗️', t('jobs')]];
   if (isOffice()) tabs.push(['quotes', '🧾', t('quotes')], ['calc', '🧮', t('calc')], ['clients', '👤', LL('Clients', 'Clientes')], ['fin', '💰', LL('Finance', 'Finanzas')], ['templates', '📋', t('templates')]);
   tabs.push(['team', '👥', t('team')]);
   return `<header class="top"><div class="logo">GT</div><h1>${esc(title || 'GoldenTrack Pro')}</h1>
@@ -404,7 +404,9 @@ function render() {
   else if (S.view === 'settings') h = vSettings();
   else if (S.view === 'prices') h = vPrices();
   else if (S.view === 'client') h = vClient();
-  else h = { dash: vDash, jobs: vJobs, quotes: vQuotes, calc: vCalc, clients: vClients, fin: vFinance, templates: vTemplates, team: vTeam }[S.tab]();
+  else if (S.view === 'event') h = vEvent();
+  else if (S.view === 'rem') h = vRem();
+  else h = { dash: vDash, agenda: vAgenda, jobs: vJobs, quotes: vQuotes, calc: vCalc, clients: vClients, fin: vFinance, templates: vTemplates, team: vTeam }[S.tab]();
   el.innerHTML = h + vModal();
 }
 async function guard(fn) { try { S.err = ''; await fn(); } catch (e) { S.err = e.message || String(e); toast(S.err); render(); } }
@@ -444,6 +446,7 @@ document.addEventListener('click', e => {
   if (a === 'closemodal' && el.classList.contains('modal') && e.target.closest('.sheet')) return;
   e.preventDefault();
   guard(async () => {
+    if (await agendaAct(a, v)) return;
     switch (a) {
       case 'lang': S.lang = v; localStorage.setItem('gtp_lang', v); if (S.profile) sb.from('profiles').update({ language: v }).eq('id', S.user.id).then(() => { }); render(); break;
       case 'tab': S.tab = v; S.view = null; S.draft = null;
@@ -530,7 +533,7 @@ async function boot() {
   await loadProfile();
   if (S.profile) {
     S.tab = isOffice() ? 'dash' : 'jobs'; S.view = null;
-    if (isOffice()) await Promise.all([loadSettings(), loadTemplates(), loadBiz()]);
+    if (isOffice()) await Promise.all([loadSettings(), loadTemplates(), loadBiz(), loadAgenda()]);
     await searchJobs();
   }
   S.loading = false; render();

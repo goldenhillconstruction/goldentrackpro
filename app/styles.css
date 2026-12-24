@@ -60,3 +60,9 @@ details.ed summary{cursor:pointer;color:var(--gold);font-size:14px;padding:8px 0
 .mc-v.ok{color:#2ecc71}.mc-v.bad,.bad-t{color:#e74c3c}.mc-v.gold{color:var(--gold)}
 .av{width:38px;height:38px;border-radius:50%;background:var(--panel2);border:1px solid var(--goldd);color:var(--gold);display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
 @media(min-width:760px){.mcs{grid-template-columns:repeat(4,1fr)}}
+
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-top:8px;text-align:center}
+.cal-h{font-size:11px;color:var(--mute);padding:4px 0}
+.cal-d{padding:6px 0 4px;border-radius:8px;cursor:pointer;min-height:42px;font-size:14px}
+.cal-d.today{border:1px solid var(--goldd)}.cal-d.sel{background:var(--panel2);color:var(--gold)}
+.cal-d .dots{display:flex;gap:2px;justify-content:center;margin-top:3px;min-height:6px}.cal-d .dots i{width:6px;height:6px;border-radius:50%}
