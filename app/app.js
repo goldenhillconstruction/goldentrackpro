@@ -266,8 +266,8 @@ function openPreview() {
 
 /* ---------- views ---------- */
 function shell(inner, title) {
-  const tabs = [['jobs', '🏗️', t('jobs')]];
-  if (isOffice()) tabs.push(['quotes', '🧾', t('quotes')], ['calc', '🧮', t('calc')], ['templates', '📋', t('templates')]);
+  const tabs = isOffice() ? [['dash', '📊', LL('Dashboard', 'Resumen')], ['jobs', '🏗️', t('jobs')]] : [['jobs', '🏗️', t('jobs')]];
+  if (isOffice()) tabs.push(['quotes', '🧾', t('quotes')], ['calc', '🧮', t('calc')], ['clients', '👤', LL('Clients', 'Clientes')], ['fin', '💰', LL('Finance', 'Finanzas')], ['templates', '📋', t('templates')]);
   tabs.push(['team', '👥', t('team')]);
   return `<header class="top"><div class="logo">GT</div><h1>${esc(title || 'GoldenTrack Pro')}</h1>
     <div class="seg"><button data-act="lang" data-v="es" class="${S.lang === 'es' ? 'on' : ''}">ES</button><button data-act="lang" data-v="en" class="${S.lang === 'en' ? 'on' : ''}">EN</button></div></header>
@@ -403,7 +403,8 @@ function render() {
   else if (S.view === 'tpl') h = vTpl();
   else if (S.view === 'settings') h = vSettings();
   else if (S.view === 'prices') h = vPrices();
-  else h = { jobs: vJobs, quotes: vQuotes, calc: vCalc, templates: vTemplates, team: vTeam }[S.tab]();
+  else if (S.view === 'client') h = vClient();
+  else h = { dash: vDash, jobs: vJobs, quotes: vQuotes, calc: vCalc, clients: vClients, fin: vFinance, templates: vTemplates, team: vTeam }[S.tab]();
   el.innerHTML = h + vModal();
 }
 async function guard(fn) { try { S.err = ''; await fn(); } catch (e) { S.err = e.message || String(e); toast(S.err); render(); } }
@@ -411,6 +412,7 @@ function setPath(obj, path, val) { const p = path.split('.'); let o = obj; for (
 
 document.addEventListener('input', e => {
   const el = e.target;
+  if (el.id === 'cq') { S.cq = el.value; clearTimeout(S._ct); S._ct = setTimeout(() => { const pos = el.selectionStart; render(); const n = document.getElementById('cq'); n.focus(); n.setSelectionRange(pos, pos); }, 200); return; }
   if (el.id === 'q') { S.q = el.value; clearTimeout(S._qt); S._qt = setTimeout(() => guard(async () => { await searchJobs(); const pos = el.selectionStart; render(); const n = document.getElementById('q'); n.focus(); n.setSelectionRange(pos, pos); }), 250); return; }
   if (el.dataset.l !== undefined && S.calc) { S.calc.lab[el.dataset.l] = el.value; liveCalc(); return; }
   if (el.dataset.c !== undefined && S.calc) { if (el.dataset.c === 'area') S.calc.area = el.value; else if (el.dataset.c === 'markup') S.calc.markup = el.value; else S.calc.inp[el.dataset.c] = el.value; liveCalc(); return; }
@@ -423,6 +425,8 @@ document.addEventListener('change', e => {
   if (el.dataset.b && el.tagName === 'SELECT' && S.draft) { setPath(S.draft, el.dataset.b, el.value); render(); }
   if (el.dataset.act === 'ctype') { calcInit(); S.calc.type = el.value; S.calc.inp = {}; render(); return; }
   if (el.dataset.pid) { guard(() => savePrice(el)); return; }
+  if (el.dataset.qs) { guard(() => quickStatus(el.dataset.qs, el.value)); return; }
+  if (el.dataset.yr) { S.bizYear = el.value; render(); return; }
   if (el.dataset.act === 'preset') { const p = (S.settings?.payment_presets || []).find(x => x.key === el.value); if (p) { S.draft.parts = JSON.parse(JSON.stringify(p.parts)); render(); } }
   if (el.dataset.act === 'incprof') { S.draft.include_profile = el.checked; }
   if (el.dataset.act === 'tplactive') { S.tpl.active = el.checked; }
@@ -443,7 +447,7 @@ document.addEventListener('click', e => {
     switch (a) {
       case 'lang': S.lang = v; localStorage.setItem('gtp_lang', v); if (S.profile) sb.from('profiles').update({ language: v }).eq('id', S.user.id).then(() => { }); render(); break;
       case 'tab': S.tab = v; S.view = null; S.draft = null;
-        if (v === 'jobs') await searchJobs(); if (v === 'quotes') await loadQuotes(); if (v === 'calc') await loadPrices(); if (v === 'templates') await loadTemplates(); if (v === 'team') await loadTeam();
+        if (v === 'jobs') await searchJobs(); if (v === 'quotes') await loadQuotes(); if (v === 'calc') await loadPrices(); if (v === 'templates') await loadTemplates(); if (v === 'team') await loadTeam(); await openBizTab(v);
         render(); break;
       case 'login': {
         const r = await sb.auth.signInWithPassword({ email: document.getElementById('em').value.trim(), password: document.getElementById('pw').value });
@@ -462,7 +466,11 @@ document.addEventListener('click', e => {
       }
       case 'logout': await sb.auth.signOut(); S.user = null; S.profile = null; render(); break;
       case 'job': await openJob(v); break;
-      case 'backjobs': S.view = null; render(); break;
+      case 'backjobs': S.view = null; if (S.biz) await loadBiz(); render(); break;
+      case 'client': S.client = S.biz.clients.find(c => c.id === v) || {}; S.view = 'client'; render(); break;
+      case 'newclient': S.client = {}; S.view = 'client'; render(); break;
+      case 'backclients': S.view = null; S.client = null; render(); break;
+      case 'saveclient': await saveClientForm(); break;
       case 'addreport': {
         const p = document.getElementById('r_proc').value.trim(), n = document.getElementById('r_notes').value.trim(); if (!p && !n) return;
         await must(sb.from('daily_reports').insert({ company_id: S.profile.company_id, project_id: S.job.id, author_id: S.user.id, process_notes: p, notes: n }));
@@ -521,8 +529,8 @@ async function boot() {
   S.loading = true; render();
   await loadProfile();
   if (S.profile) {
-    S.tab = 'jobs'; S.view = null;
-    if (isOffice()) await Promise.all([loadSettings(), loadTemplates()]);
+    S.tab = isOffice() ? 'dash' : 'jobs'; S.view = null;
+    if (isOffice()) await Promise.all([loadSettings(), loadTemplates(), loadBiz()]);
     await searchJobs();
   }
   S.loading = false; render();
