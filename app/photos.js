@@ -35,8 +35,16 @@ async function loadReportPhotos(reports) {
 }
 function photosHTML(reportId) {
   const ph = (S.job && S.job.photos && S.job.photos[reportId]) || [];
-  return ph.length ? `<div class="phgrid">${ph.map(p => `<a href="${esc(p.url)}" target="_blank" rel="noopener"><img src="${esc(p.url)}" loading="lazy" alt=""></a>`).join('')}</div>` : '';
+  return ph.length ? `<div class="phgrid">${ph.map(p => `<div class="phw"><a href="${esc(p.url)}" target="_blank" rel="noopener"><img src="${esc(p.url)}" loading="lazy" alt=""></a>${isOffice() ? `<button class="phx" data-act="delphoto" data-v="${p.id}" aria-label="${LL('Delete photo', 'Borrar foto')}">✕</button>` : ''}</div>`).join('')}</div>` : '';
 }
 document.addEventListener('change', e => {
   if (e.target.id === 'r_files') { const n = e.target.files.length, l = document.getElementById('r_filesn'); if (l) l.textContent = n ? `📷 ${n} ${LL('photo(s) ready', 'foto(s) listas')}` : ''; }
 });
+
+async function deleteReportPhoto(id) {
+  const all = Object.values(S.job.photos || {}).flat(), ph = all.find(p => p.id === id); if (!ph) return;
+  if (!confirm(LL('Delete this photo? This cannot be undone.', '¿Borrar esta foto? No se puede deshacer.'))) return;
+  await must(sb.from('report_photos').delete().eq('id', id));
+  await sb.storage.from(PH_BUCKET).remove([ph.path]);
+  await openJob(S.job.id); toast(t('saved'));
+}

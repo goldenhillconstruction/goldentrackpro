@@ -481,6 +481,7 @@ document.addEventListener('click', e => {
         if (files.length) { try { await uploadReportPhotos(rep, files); } catch (e) { toast(LL('Report saved, but a photo failed: ', 'Reporte guardado, pero falló una foto: ') + e.message); await openJob(S.job.id); break; } }
         toast(t('saved')); await openJob(S.job.id); break;
       }
+      case 'delphoto': await deleteReportPhoto(v); break;
       case 'newquote': await openQuote(null); break;
       case 'quote': await openQuote(v); break;
       case 'backquotes': S.view = null; S.draft = null; await loadQuotes(); render(); break;
